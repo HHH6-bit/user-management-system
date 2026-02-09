@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <!-- 左侧好友列表 -->
+    <div class="col-md-3">
+        <div class="card h-100">
+            <div class="card-header">
+                <h3>好友列表</h3>
+            </div>
+            <div class="card-body" style="height: 600px; overflow-y: auto;">
+                <ul class="list-group">
+                    {% for friend in friends %}
+                    <li class="list-group-item {% if friend.id == chat_user.id %}active{% endif %}">
+                        <a href="{{ url_for('private_chat', user_id=friend.id) }}" class="text-decoration-none {% if friend.id == chat_user.id %}text-white{% else %}text-dark{% endif %}">
+                            {{ friend.username }}
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧聊天窗口 -->
+    <div class="col-md-9">
+        <div class="card h-100">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h3>聊天 - {{ chat_user.username }}</h3>
+                    <div>
+                        <button class="btn btn-sm btn-danger" onclick="if(confirm('确定要清空聊天记录吗？')) window.location.href='{{ url_for('clear_chat_history', user_id=chat_user.id) }}';">清空记录</button>
+                        <a href="{{ url_for('friends') }}" class="btn btn-sm btn-secondary">返回好友列表</a>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body" id="chat-window" style="height: 500px; overflow-y: auto;">
+                {% if messages %}
+                {% for msg in messages %}
+                <div class="message {% if msg.sender_id == session['user_id'] %}text-right{% endif %}">
+                    <div class="d-flex {% if msg.sender_id == session['user_id'] %}justify-content-end{% else %}justify-content-start{% endif %}">
+                        <div class="max-w-xs">
+                            <div class="bg-gray-100 rounded-lg p-3 {% if msg.sender_id == session['user_id'] %}bg-primary text-white{% else %}bg-gray-100 text-gray-800{% endif %}">
+                                <p class="message-text">{{ msg.content }}</p>
+                                <p class="message-time">{{ msg.create_time.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+                                {% if msg.sender_id == session['user_id'] %}
+                                <button class="btn btn-xs btn-light text-primary mt-1" onclick="deleteMessage({{ msg.id }})">删除</button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <br>
+                {% endfor %}
+                {% else %}
+                <p class="text-center text-muted mt-5">暂无聊天记录，开始聊天吧！</p>
+                {% endif %}
+            </div>
+            <div class="card-footer">
+                <!-- 表情包按钮 -->
+                <div class="mb-3">
+                    <button class="btn btn-sm btn-secondary" onclick="toggleEmojiPicker()">😀 表情</button>
+                    <div id="emoji-picker" class="d-none mt-2 p-3 bg-light rounded-lg" style="position: absolute; z-index: 1000;">
+                        <div class="row">
+                            {% for emoji in ['😀', '😂', '😍', '🤔', '😢', '😡', '👍', '👎', '🎉', '🎁', '🔥', '❤️', '🌟', '✨', '🤗'] %}
+                            <div class="col-2 text-center">
+                                <button class="btn btn-sm btn-light" onclick="insertEmoji('{{ emoji }}')">{{ emoji }}</button>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <!-- 消息输入区 -->
+                <form id="message-form">
+                    <div class="input-group">
+                        <input type="text" id="message-input" class="form-control" placeholder="请输入消息...">
+                        <div class="input-group-append">
+                            <button type="submit" class="btn btn-primary">发送</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+<script>
+    // 全局变量
+    var socket = io();
+    var chatUserId = {{ chat_user.id }};
+    var currentUserId = {{ session['user_id'] }};
+    
+    // 加入私人聊天房间
+    socket.emit('join_private_chat', { user_id: chatUserId });
+    
+    // 自动滚动到聊天窗口底部
+    function scrollToBottom() {
+        var chatWindow = document.getElementById('chat-window');
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+    
+    // 页面加载完成后滚动到底部
+    window.onload = function() {
+        scrollToBottom();
+    };
+    
+    // 切换表情包选择器
+    function toggleEmojiPicker() {
+        var emojiPicker = document.getElementById('emoji-picker');
+        emojiPicker.classList.toggle('d-none');
+    }
+    
+    // 插入表情包
+    function insertEmoji(emoji) {
+        var messageInput = document.getElementById('message-input');
+        messageInput.value += emoji;
+        messageInput.focus();
+    }
+    
+    // 发送消息
+    document.getElementById('message-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        var messageInput = document.getElementById('message-input');
+        var message = messageInput.value.trim();
+        if (message) {
+            // 发送消息到服务器
+            socket.emit('send_private_message', {
+                receiver_id: chatUserId,
+                message: message,
+                message_type: 'text'
+            });
+            // 清空输入框
+            messageInput.value = '';
+        }
+    });
+    
+    // 接收新消息
+    socket.on('new_private_message', function(data) {
+        var chatWindow = document.getElementById('chat-window');
+        var isSender = data.sender_id == currentUserId;
+        var messageDiv = document.createElement('div');
+        messageDiv.className = 'message ' + (isSender ? 'text-right' : '');
+        messageDiv.innerHTML = `
+            <div class="d-flex ${isSender ? 'justify-content-end' : 'justify-content-start'}">
+                <div class="max-w-xs">
+                    <div class="rounded-lg p-3 ${isSender ? 'bg-primary text-white' : 'bg-gray-100 text-gray-800'}">
+                        <p class="message-text">${data.content}</p>
+                        <p class="message-time">${data.create_time}</p>
+                        ${isSender ? `<button class="btn btn-xs btn-light text-primary mt-1" onclick="deleteMessage(${data.id})">删除</button>` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+        chatWindow.appendChild(messageDiv);
+        chatWindow.appendChild(document.createElement('br'));
+        scrollToBottom();
+    });
+    
+    // 删除消息
+    function deleteMessage(messageId) {
+        if (confirm('确定要删除这条消息吗？')) {
+            socket.emit('delete_message', {
+                message_id: messageId,
+                user_id: chatUserId
+            });
+        }
+    }
+    
+    // 消息被删除
+    socket.on('message_deleted', function(data) {
+        var messageElement = document.querySelector(`[data-message-id="${data.message_id}"]`);
+        if (messageElement) {
+            messageElement.remove();
+        }
+    });
+    
+    // 聊天记录被清空
+    socket.on('chat_history_cleared', function() {
+        document.getElementById('chat-window').innerHTML = '<p class="text-center text-muted mt-5">聊天记录已清空</p>';
+    });
+    
+    // 页面关闭时离开房间
+    window.onbeforeunload = function() {
+        socket.emit('leave_private_chat', { user_id: chatUserId });
+    };
+</script>
+{% endblock %}

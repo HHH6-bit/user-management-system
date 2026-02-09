@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h3>编辑用户</h3>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('edit_user', user_id=user.id) }}">
+                    {{ form.hidden_tag() }}
+                    <div class="form-group">
+                        {{ form.username.label }}<br>
+                        {{ form.username(class="form-control", placeholder="请输入用户名") }}
+                    </div>
+                    <br>
+                    <div class="form-group">
+                        {{ form.password.label }}<br>
+                        {{ form.password(class="form-control", placeholder="请输入新密码（留空表示不修改）") }}
+                    </div>
+                    <br>
+                    <div class="form-group">
+                        {{ form.confirm_password.label }}<br>
+                        {{ form.confirm_password(class="form-control", placeholder="请确认新密码") }}
+                    </div>
+                    <br>
+                    {{ form.submit(class="btn btn-primary btn-block") }}
+                </form>
+                <br>
+                <a href="{{ url_for('user_management') }}" class="btn btn-secondary btn-block">返回用户列表</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
