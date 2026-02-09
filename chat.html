@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h3>任务信息</h3>
+            </div>
+            <div class="card-body">
+                <h4>{{ task.name }}</h4>
+                <p>所属公司: {{ task.company.name }}</p>
+                <hr>
+                <h5>任务成员</h5>
+                <ul class="list-group">
+                    {% for user in task.users %}
+                    <li class="list-group-item">{{ user.username }}</li>
+                    {% else %}
+                    <li class="list-group-item text-muted">暂无成员</li>
+                    {% endfor %}
+                </ul>
+                <hr>
+                <h5>添加成员</h5>
+                <form method="POST" action="{{ url_for('task_detail', task_id=task.id) }}">
+                    {{ add_user_form.hidden_tag() }}
+                    <div class="form-group">
+                        {{ add_user_form.username.label }}<br>
+                        {{ add_user_form.username(class="form-control", placeholder="请输入用户名") }}
+                    </div>
+                    <br>
+                    {{ add_user_form.submit(class="btn btn-primary btn-block") }}
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h3>聊天记录</h3>
+                    <button class="btn btn-sm btn-danger" onclick="clearChatHistory({{ task.id }})"><i class="fa fa-trash mr-1"></i>清空记录</button>
+                </div>
+            </div>
+            <div class="card-body" style="height: 400px; overflow-y: auto;">
+                {% if messages %}
+                {% for message in messages %}
+                <div class="message" id="message-{{ message.id }}">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <strong>{{ message.user.username }}</strong>
+                        <div class="message-time">{{ message.create_time.strftime('%Y-%m-%d %H:%M:%S') }}</div>
+                    </div>
+                    {% if message.message_type == 'text' %}
+                    <div class="message-text mt-2">{{ message.content }}</div>
+                    {% else %}
+                    <div class="message-file mt-2">
+                        <a href="{{ url_for('static', filename='uploads/' + message.file_path) }}" target="_blank">
+                            {{ message.content }}
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+                {% else %}
+                <p class="text-center text-muted">暂无消息</p>
+                {% endif %}
+            </div>
+            <div class="card-footer">
+                <form method="POST" action="{{ url_for('task_detail', task_id=task.id) }}" class="mb-3">
+                    {{ message_form.hidden_tag() }}
+                    <div class="input-group">
+                        {{ message_form.content(class="form-control", placeholder="请输入消息内容") }}
+                        <div class="input-group-append">
+                            {{ message_form.submit(class="btn btn-primary") }}
+                        </div>
+                    </div>
+                </form>
+                <form method="POST" action="{{ url_for('task_detail', task_id=task.id) }}" enctype="multipart/form-data">
+                    {{ file_form.hidden_tag() }}
+                    <div class="input-group">
+                        {{ file_form.file(class="form-control") }}
+                        <div class="input-group-append">
+                            {{ file_form.submit(class="btn btn-primary") }}
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+<script>
+    // 自动滚动到聊天记录底部
+    function scrollToBottom() {
+        var chatBody = document.querySelector('.col-md-8 .card-body');
+        if (chatBody) {
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
+    }
+
+    window.onload = function() {
+        scrollToBottom();
+        
+        // 初始化WebSocket连接
+        var socket = io();
+        var taskId = {{ task.id }};
+        
+        // 加入任务房间
+        socket.emit('join_task', { task_id: taskId });
+        
+        // 发送消息
+        var messageForm = document.querySelector('form[action*="task_detail"]:nth-child(2)');
+        if (messageForm) {
+            messageForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                var messageInput = messageForm.querySelector('input[name="content"]');
+                var message = messageInput.value;
+                if (message) {
+                    // 发送消息到服务器
+                    socket.emit('send_message', { task_id: taskId, message: message });
+                    // 清空输入框
+                    messageInput.value = '';
+                }
+            });
+        }
+        
+        // 接收新消息
+        socket.on('new_message', function(data) {
+            var chatBody = document.querySelector('.col-md-8 .card-body');
+            if (chatBody) {
+                var messageDiv = document.createElement('div');
+                messageDiv.className = 'message';
+                messageDiv.id = 'message-' + data.id;
+                messageDiv.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-start">
+                        <strong>${data.username}</strong>
+                        <div class="message-time">${data.create_time || new Date().toLocaleString()}</div>
+                    </div>
+                    <div class="message-text mt-2">${data.message}</div>
+                `;
+                chatBody.appendChild(messageDiv);
+                scrollToBottom();
+            }
+        });
+        
+        // 接收聊天记录清空通知
+        socket.on('task_chat_cleared', function() {
+            var chatBody = document.querySelector('.col-md-8 .card-body');
+            if (chatBody) {
+                chatBody.innerHTML = '<p class="text-center text-muted">聊天记录已清空</p>';
+            }
+        });
+        
+        // 清空聊天记录
+        window.clearChatHistory = function(taskId) {
+            if (confirm('确定要清空整个聊天记录吗？此操作不可恢复！')) {
+                socket.emit('clear_task_chat', { task_id: taskId });
+            }
+        };
+    };
+</script>
+{% endblock %}

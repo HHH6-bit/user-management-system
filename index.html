@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block page_title %}
+<h1>仪表盘</h1>
+<p>实时监控您的系统数据</p>
+{% endblock %}
+
+{% block content %}
+<!-- 统计卡片 -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon primary">
+                <i class="fa fa-building"></i>
+            </div>
+            <div class="stats-value">{{ companies|length }}</div>
+            <div class="stats-label">公司数量</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon success">
+                <i class="fa fa-tasks"></i>
+            </div>
+            <div class="stats-value">{{ tasks|length }}</div>
+            <div class="stats-label">任务数量</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon warning">
+                <i class="fa fa-users"></i>
+            </div>
+            <div class="stats-value">{{ users|length }}</div>
+            <div class="stats-label">用户数量</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon danger">
+                <i class="fa fa-user-plus"></i>
+            </div>
+            <div class="stats-value">{{ friends|length }}</div>
+            <div class="stats-label">好友数量</div>
+        </div>
+    </div>
+</div>
+
+<!-- 最近公司 -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5><i class="fa fa-building mr-2"></i>最近创建的公司</h5>
+    </div>
+    <div class="card-body">
+        {% if companies %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>公司名称</th>
+                        <th>创建时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for company in companies[:5] %}
+                    <tr>
+                        <td>{{ company.name }}</td>
+                        <td>{{ company.create_time.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <td>
+                            <a href="{{ url_for('task') }}" class="btn btn-sm btn-primary">
+                                <i class="fa fa-eye mr-1"></i>查看任务
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-4">
+            <i class="fa fa-info-circle text-gray-400" style="font-size: 3rem;"></i>
+            <p class="text-gray-500 mt-2">暂无公司，请先创建公司</p>
+            <a href="{{ url_for('company') }}" class="btn btn-primary mt-3">
+                <i class="fa fa-plus mr-1"></i>创建公司
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 快捷操作 -->
+<div class="card">
+    <div class="card-header">
+        <h5><i class="fa fa-bolt mr-2"></i>快捷操作</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <a href="{{ url_for('company') }}" class="btn btn-outline-primary btn-block py-3">
+                    <i class="fa fa-building mr-2"></i>管理公司
+                </a>
+            </div>
+            <div class="col-md-3 mb-3">
+                <a href="{{ url_for('task') }}" class="btn btn-outline-primary btn-block py-3">
+                    <i class="fa fa-tasks mr-2"></i>管理任务
+                </a>
+            </div>
+            <div class="col-md-3 mb-3">
+                <a href="{{ url_for('user_management') }}" class="btn btn-outline-primary btn-block py-3">
+                    <i class="fa fa-users mr-2"></i>管理用户
+                </a>
+            </div>
+            <div class="col-md-3 mb-3">
+                <a href="{{ url_for('friends') }}" class="btn btn-outline-primary btn-block py-3">
+                    <i class="fa fa-user-plus mr-2"></i>管理好友
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

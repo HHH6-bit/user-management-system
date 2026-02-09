@@ -1,0 +1,7 @@
+Flask
+Flask-SQLAlchemy
+Flask-SocketIO
+Flask-WTF
+Flask-Uploads
+Werkzeug
+python-dotenv
